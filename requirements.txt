@@ -1,0 +1,5 @@
+pyyaml
+requests
+packaging
+structlog
+ruamel.yaml
