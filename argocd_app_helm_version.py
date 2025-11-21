@@ -292,6 +292,13 @@ def main() -> None:
         action="store_true",
         help="Disable caching of Helm repository index (default: cache enabled with 5min TTL)",
     )
+    parser.add_argument(
+        "--sort-by",
+        "-s",
+        choices=["app", "chart"],
+        default="app",
+        help="Sort output by application name or chart name (default: app)",
+    )
     args = parser.parse_args()
 
     renderer: structlog.dev.ConsoleRenderer | structlog.processors.JSONRenderer
@@ -384,8 +391,14 @@ def main() -> None:
 
         if outdated:
             print("📦 OUTDATED CHARTS:")
-            for r in outdated:
-                status_icon = "⚠️ "
+            print()
+
+            sort_key = "name" if args.sort_by == "app" else "chart"
+            outdated_sorted = sorted(outdated, key=lambda x: x[sort_key])
+
+            table_data = []
+            for r in outdated_sorted:
+                status_icon = "\033[33m!\033[0m"
                 if args.update:
                     log.info(
                         "updating_version",
@@ -401,14 +414,89 @@ def main() -> None:
                     else:
                         status_icon = "❌"
 
-                print(f"  {status_icon} {r['name']:<25} {r['chart']:<30} {r['current']} → {r['latest']}")
-                print(f"      {r['file']}")
+                table_data.append([status_icon, r["name"], r["chart"], r["current"], r["latest"], r["file"]])
+
+            if table_data:
+                col_widths = [
+                    1,
+                    max(len(row[1]) for row in table_data + [["", "Application", "", "", "", ""]]),
+                    max(len(row[2]) for row in table_data + [["", "", "Chart", "", "", ""]]),
+                    max(len(row[3]) for row in table_data + [["", "", "", "Current", "", ""]]),
+                    max(len(row[4]) for row in table_data + [["", "", "", "", "Latest", ""]]),
+                    max(len(row[5]) for row in table_data + [["", "", "", "", "", "File"]]),
+                ]
+
+                print(
+                    f"  {'':>{col_widths[0]}}"
+                    f"  {'Application':<{col_widths[1]}}"
+                    f"  {'Chart':<{col_widths[2]}}"
+                    f"  {'Current':<{col_widths[3]}}"
+                    f"  {'Latest':<{col_widths[4]}}"
+                    f"  {'File':<{col_widths[5]}}"
+                )
+                print(
+                    f"  {'-' * col_widths[0]}"
+                    f"  {'-' * col_widths[1]}"
+                    f"  {'-' * col_widths[2]}"
+                    f"  {'-' * col_widths[3]}"
+                    f"  {'-' * col_widths[4]}"
+                    f"  {'-' * col_widths[5]}"
+                )
+
+                for row in table_data:
+                    print(
+                        f"  {row[0]}"
+                        f"  {row[1]:<{col_widths[1]}}"
+                        f"  {row[2]:<{col_widths[2]}}"
+                        f"  {row[3]:<{col_widths[3]}}"
+                        f"  {row[4]:<{col_widths[4]}}"
+                        f"  {row[5]:<{col_widths[5]}}"
+                    )
             print()
 
         if uptodate:
             print("✅ UP-TO-DATE CHARTS:")
-            for r in uptodate:
-                print(f"  ✓  {r['name']:<25} {r['chart']:<30} {r['current']}")
+            print()
+
+            sort_key = "name" if args.sort_by == "app" else "chart"
+            uptodate_sorted = sorted(uptodate, key=lambda x: x[sort_key])
+
+            table_data = []
+            for r in uptodate_sorted:
+                table_data.append(["\033[32m✓\033[0m", r["name"], r["chart"], r["current"], r["file"]])
+
+            if table_data:
+                col_widths = [
+                    1,
+                    max(len(row[1]) for row in table_data + [["", "Application", "", "", ""]]),
+                    max(len(row[2]) for row in table_data + [["", "", "Chart", "", ""]]),
+                    max(len(row[3]) for row in table_data + [["", "", "", "Version", ""]]),
+                    max(len(row[4]) for row in table_data + [["", "", "", "", "File"]]),
+                ]
+
+                print(
+                    f"  {'':>{col_widths[0]}}"
+                    f"  {'Application':<{col_widths[1]}}"
+                    f"  {'Chart':<{col_widths[2]}}"
+                    f"  {'Version':<{col_widths[3]}}"
+                    f"  {'File':<{col_widths[4]}}"
+                )
+                print(
+                    f"  {'-' * col_widths[0]}"
+                    f"  {'-' * col_widths[1]}"
+                    f"  {'-' * col_widths[2]}"
+                    f"  {'-' * col_widths[3]}"
+                    f"  {'-' * col_widths[4]}"
+                )
+
+                for row in table_data:
+                    print(
+                        f"  {row[0]}"
+                        f"  {row[1]:<{col_widths[1]}}"
+                        f"  {row[2]:<{col_widths[2]}}"
+                        f"  {row[3]:<{col_widths[3]}}"
+                        f"  {row[4]:<{col_widths[4]}}"
+                    )
             print()
 
         if errors:
